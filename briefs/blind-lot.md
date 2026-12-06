@@ -262,7 +262,8 @@ Steam premium. Ціль ціни — $5–8 (**оцінка**). Реклами �
 - **Структура проєкту:**
   - `Assets/BlindLot/Core/` (чистий C#, без UnityEngine)
   - `Assets/BlindLot/Game/` (MonoBehaviour, view, рендер)
-  - `Assets/BlindLot/Tools/Editor/` (вікно контент-тулу, BalanceSim CLI, BuildScript)
+  - `Assets/BlindLot/Tools/Editor/` (вікно Lot Preview з M1, BuildScript)
+  - `dotnet/` (збірка Core під `netstandard2.1`, NUnit-тести, CLI для контент-звіту й балансу; див. `briefs/blind-lot-m0-tasks.md`)
   - `Assets/BlindLot/Data/` (`items.json`, `BalanceConfig`, `Strings.csv`)
   - `Assets/BlindLot/Tests/EditMode|PlayMode/`
 - **XRayRenderer:**
@@ -285,17 +286,20 @@ Steam premium. Ціль ціни — $5–8 (**оцінка**). Реклами �
 
 | Віха | Що здаємо | Як людина перевіряє |
 |---|---|---|
-| **M0 — контент-тул** | `BlindLot.Core`: генератор, Estimator, валідатор, BalanceSim, каталог із 12 груп (~30 предметів) | EditMode-тести зелені. `Reports/balance.md` показує ✅ для всіх цілей із 5.4 і 5.5 або перелічує, які числа `BalanceConfig` змінено, щоб їх досягти. Вікно `Tools/Blind Lot/Lot Preview` показує 20 лотів із чорно-білим рентгеном. |
+| **M0 — контент-тул** | `BlindLot.Core`: генератор, Estimator, валідатор, BalanceSim, каталог із 12 груп (~30 предметів). Збирається й тестується через `dotnet`, без Unity (деталі й задачі: `briefs/blind-lot-m0-tasks.md`). | `dotnet test` зелений. `Reports/content.md` і `Reports/balance.md` показують ✅ для всіх цілей із 5.4 і 5.5 або пояснюють кожен ❌. CLI зберігає 20 PNG ч/б рентгену в `Reports/previews/`. Вікно Lot Preview у Unity з'явиться в M1. |
 | **M1 — сірий цикл** | Повний забіг на плейсхолдерах (кольорові фігури з підписами): 7 днів → результат. Банкрутство досяжне. Апгрейди працюють. | Людина проходить забіг за ~20–30 хв. PlayMode-тест №1 зі скриптовими рішеннями й фіксованим seed доходить до Bronze+, тест №2 банкрутує. |
 | **M2 — juice + контент + заглушки** | Увесь juice-список, 25–30 груп і 60–80 предметів з AI-артом, сейв, Snapshots, аналітика, ачівки-заглушки | 10-секундний запис без звуку (скан → ставка → SOLD → JACKPOT) виглядає як кадр із трейлера. `analytics.jsonl` містить усі події з розділу 8. PNG-картка зберігається. Перезапуск гри продовжує той самий день. |
 | **M3 — збірки** | Windows x64 full + demo (`BLINDLOT_DEMO`), геймпад-навігація на всіх екранах | Обидві збірки запускаються з CLI-скрипта. Демо обривається після дня 3 на екрані Wishlist. 60 fps при 1280×800. Розмір < 300 MB. Усі екрани проходяться лише геймпадом. |
 
 ## 11. Як агент доводить кожну віху
 
-- **Тести Core і генератора** (M0+):
+- **Тести Core і генератора** (M0+, без Unity):
+  `dotnet test dotnet/BlindLot.Core.Tests`
+  Ті самі тести в Unity:
   `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testResults Build/editmode.xml -logFile -`
-- **Симуляція балансу** (M0+):
-  `Unity -batchmode -nographics -projectPath . -executeMethod BlindLot.Tools.BalanceSim.RunCli -quit -logFile -` → `Reports/balance.md`
+- **Контент-звіт і симуляція балансу** (M0+, без Unity):
+  `dotnet run --project dotnet/BlindLot.Cli -- content --lots 1000 --seed 1 --out Reports/`
+  `dotnet run --project dotnet/BlindLot.Cli -- balance --campaigns 10000 --seed 1 --out Reports/`
 - **Ігровий цикл** (M1+): PlayMode-тести на win, bankrupt і детермінізм торгів (живий аукціон = симуляція для однакового seed).
   `Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults Build/playmode.xml -logFile -`
 - **Скріншоти** (M1+): PlayMode-тест `ScreenshotTour` з графікою (без `-nographics`) проходить усі екрани з фіксованим seed і зберігає PNG у `Build/Screens/`.
