@@ -5,6 +5,8 @@
 - **Мета M1:** повний забіг на плейсхолдерах (кольорові панелі й текст, без арту): 7 днів → результат. Людина проходить його за 20–30 хв, банкрутство досяжне, апгрейди змінюють те, що видно на рентгені.
 - **Числа** беруться лише з `Data/balance.json` і `Data/items.json`. Цифри в розділі 3 брифу — стартові, після M0 вони інші (старт $700, оренда $75, медалі $800 / 1 300 / 1 900).
 
+> **Статус (2026-12-06):** T1–T4 зроблено, `dotnet test` зелений (79 тестів), `balance.md` і golden-хеш не змінились. Де реалізація відійшла від тексту нижче, причину записано в `docs/DECISIONS.md` (розділ M1). Довідка для екранів — у розділі «Як екрани викликають Core» наприкінці.
+
 ## Ключове рішення: гра — це тонкий шар над Core
 
 Усі правила живуть у `BlindLot.Core` (чистий C#). Unity лише показує стан і передає натискання. Через це:
@@ -204,6 +206,20 @@
 **Прийнято, коли:** обидва PlayMode-тести зелені командою з розділу 11 брифу, а в `Build/Screens/` лежать скріншоти всіх екранів в обох роздільних здатностях.
 
 ---
+
+## Як екрани викликають Core (після T1–T4)
+
+Один обʼєкт `RunSession` на забіг. Екран читає `run.Phase` і викликає методи лише своєї фази; виклик не в тій фазі кидає `InvalidOperationException`.
+
+| Екран | Що читає | Що викликає |
+|---|---|---|
+| Меню | — | `RunSession.Start(catalog, cfg, seed)` |
+| Morning | `Day`, `State.Cash`, `RentToday` | `BeginAuctions()` |
+| Auction | `CurrentLotView()`: `Top` / `TopColor` / `Side` (null = інструмента немає), `Observation.Items[*].TopX…` для підписів, `CellPx`, `Type`, `Observation.MeasuredWeightKg` (якщо `HasWeight`) | `BeginLiveAuction()` → кожен кадр `Tick(dt)`, кнопки `PlayerBid()` / `Pass()`; читати `CurrentPrice`, `NextPrice`, `Leader`, `CanPlayerBid`, `SecondsToSold`, `NpcLastBid(i)`, `IsNpcOut(i)`, `Bids`. Коли `IsOver` → `ApplyAuctionResult(live.Result)` |
+| Unpack | `PendingUnpacks`, `PendingOverflow`, `State.Inventory` | `NextUnpack()` → `UnpackReveal` (предмети вже від найдешевшого), `Pawn(item)`, `EndUnpack()` |
+| Shop | `shop.Current` (`Item == null` → «Nothing for me»), `SecondsLeft`, `State.Inventory` | `BeginShop()` → кожен кадр `Tick(dt)`, `Accept()` / `Counter()` / `Decline()`, `Paused = true/false`, `Pawn(item)`; коли `shop.IsOver` → `EndShop()` (оренда, автоломбард, можливе банкрутство) |
+| Evening | `Today` (`ShopRevenue`, `Rent`, `AutoPawned`, `BestFlip`), `CanBuyUpgrade(id)`, `Campaign.Price(cfg, id)` | `BuyUpgrade(id)`, `EndDay()` |
+| Result / Bankrupt | `FinalResult`, `NetWorth`, `State.BankruptDay` | `ContinueEndless()` (лише з `Result`), новий `Start(...)` |
 
 ## Definition of Done для M1
 
